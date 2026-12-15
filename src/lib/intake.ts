@@ -35,7 +35,7 @@ export function makeIntakeSchema(modelIds: readonly string[]) {
   const line = z.object({
     modelId: z.enum(modelIds as [string, ...string[]]),
     ...baseLineShape,
-    inferred: z.array(z.string()).default([]),
+    inferred: z.array(z.string()).nullish().transform((v) => v ?? []),
   });
   return z.object({ lines: z.array(line).min(1).max(8) });
 }

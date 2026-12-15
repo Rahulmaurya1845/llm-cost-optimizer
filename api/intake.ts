@@ -41,15 +41,24 @@ export async function POST(request: Request): Promise<Response> {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: 'user', parts: [{ text: user }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: 900 },
+        generationConfig: { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: 3000 },
       }),
       signal: AbortSignal.timeout(10000),
     });
     if (!res.ok) return json({ error: 'upstream' }, 502);
-    const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-    const raw = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+    const data = (await res.json()) as {
+      candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+    };
+    const candidate = data.candidates?.[0];
+    // Join every non-"thought" text part: some models put the JSON in more than one part.
+    const raw = (candidate?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('');
     const parsed = parseIntakeOutput(raw, MODELS.map((m) => m.id));
-    if (!parsed.ok) return json({ error: 'invalid_output' }, 502);
+    if (!parsed.ok) {
+      // Debug info only (no user text, no key): why it failed and whether the model was cut off.
+      const detail = { reason: parsed.reason, finish: candidate?.finishReason ?? 'none', length: raw.length };
+      console.error('intake invalid output', JSON.stringify(detail));
+      return json({ error: 'invalid_output', detail }, 502);
+    }
     return json({ lines: parsed.lines });
   } catch {
     return json({ error: 'upstream' }, 502);

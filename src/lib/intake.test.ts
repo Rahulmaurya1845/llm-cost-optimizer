@@ -41,4 +41,11 @@ describe('LLM intake output validation', () => {
     expect(p).toContain('SMALL');
     expect(p).toMatch(/GPT-4-class.*FLAGSHIP/s);
   });
+  it('tolerates a null or missing "inferred" list from the model', () => {
+    for (const inferred of [null, undefined]) {
+      const r = validateIntake({ lines: [{ ...good.lines[0], inferred }] }, ids);
+      expect(r.ok).toBe(true);
+      if (r.ok) expect(r.lines[0].inferred).toEqual([]);
+    }
+  });
 });
