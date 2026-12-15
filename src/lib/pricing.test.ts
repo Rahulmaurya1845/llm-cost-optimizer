@@ -18,6 +18,6 @@ describe('pricing data', () => {
   it('model ids are unique', () => {
     expect(new Set(MODELS.map((m) => m.id)).size).toBe(MODELS.length);
   });
-  // When all 6 providers are added, change this to a normal `it` with a real check.
+  // Change .todo to a normal `it` once all 6 providers are added (brief requires 6+).
   it.todo('covers at least 6 providers with flagship, mid and small models');
 });
