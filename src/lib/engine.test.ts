@@ -45,3 +45,18 @@ describe('cost engine', () => {
     expect(r.savings.downgrade).toBe(0);
   });
 });
+
+import { topOptions } from './engine';
+describe('engine: routing and options', () => {
+  it('routes easy chat requests to the small model when quality is "good enough"', () => {
+    const r = analyseLine(models, { ...base, task: 'chat', quality: 'good_enough', prefixShare: 0, batchShare: 0 });
+    expect(r.routeShare).toBeGreaterThan(0);
+    expect(r.savings.routing).toBeGreaterThan(0);
+  });
+  it('returns at most 3 options, cheapest first, all meeting the quality requirement', () => {
+    const opts = topOptions(models, { ...base, quality: 'good_enough' });
+    expect(opts.length).toBeLessThanOrEqual(3);
+    expect(opts.every((o) => o.tier >= 2)).toBe(true);
+    expect(opts[0].monthly).toBeLessThanOrEqual(opts[opts.length - 1].monthly);
+  });
+});

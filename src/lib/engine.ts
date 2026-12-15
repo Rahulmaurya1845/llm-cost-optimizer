@@ -33,11 +33,12 @@ export function analyseLine(models: Model[], l: Line): LineResult {
   const current = models.find((m) => m.id === l.modelId);
   if (!current) throw new Error(`Unknown model ${l.modelId}`);
   const rec = cheapestMeeting(models, l, current);
-  const need = REQUIRED[l.quality];
-  const smalls = models.filter((m) => m.tiers[l.task] >= Math.max(need, 1) && m.tiers[l.task] <= 1 + (need - 1));
+  // Routing sends EASY requests to the cheapest small (tier 1) model. It only applies when the user
+  // says "good enough is fine": "frontier" forbids it, and "cheapest" is already on the small model.
+  const smalls = models.filter((m) => m.tiers[l.task] === 1);
   const small = smalls.length ? smalls.reduce((a, b) => (lineCost(b, l) < lineCost(a, l) ? b : a)) : rec;
-  // routing only when user allows lower-than-frontier quality
-  const s = l.quality === 'frontier' ? 0 : ROUTE_SPLIT[l.task];
+  const canRoute = l.quality === 'good_enough' && lineCost(small, l) < lineCost(rec, l);
+  const s = canRoute ? ROUTE_SPLIT[l.task] : 0;
   const blend = (o: Opts) => (1 - s) * lineCost(rec, l, o) + s * lineCost(small, l, o);
 
   const none = { cache: false, batch: false };
@@ -56,4 +57,20 @@ export function analyseLine(models: Model[], l: Line): LineResult {
     caching: routing - caching, batch: caching - batch, committed: batch - committed,
   };
   return { recommendedId: rec.id, smallId: small.id, routeShare: s, stages, savings, totalSavings: current0 - committed };
+}
+
+export interface Option {
+  model: Model;
+  monthly: number;
+  tier: Tier;
+}
+
+/** The n cheapest models that meet the user's quality requirement for this task (no other levers applied). */
+export function topOptions(models: Model[], l: Line, n = 3): Option[] {
+  const need = REQUIRED[l.quality];
+  return models
+    .filter((m) => m.tiers[l.task] >= need)
+    .map((m) => ({ model: m, monthly: lineCost(m, l), tier: m.tiers[l.task] }))
+    .sort((a, b) => a.monthly - b.monthly)
+    .slice(0, n);
 }
