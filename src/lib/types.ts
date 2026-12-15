@@ -35,3 +35,9 @@ export interface LineResult {
   savings: { downgrade: number; routing: number; caching: number; batch: number; committed: number };
   totalSavings: number;
 }
+
+/** A line as edited in the UI. `inferred` lists fields the AI guessed (shown highlighted until edited). */
+export interface WorkloadLine extends Line {
+  id: string;
+  inferred: string[];
+}
