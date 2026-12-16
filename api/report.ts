@@ -22,8 +22,8 @@ export async function POST(request: Request): Promise<Response> {
   if (recent && recent.length >= PER_HOUR) return json({ error: 'rate_limited' }, 429);
 
   const id = newId(10);
-  const ok = await dbInsert('reports', { id, payload: built.report, ip_hash: ipHash });
-  return ok ? json({ id }) : json({ error: 'storage_error' }, 502);
+  const saved = await dbInsert('reports', { id, payload: built.report, ip_hash: ipHash });
+  return saved.ok ? json({ id }) : json({ error: 'storage_error', status: saved.status }, 502);
 }
 
 export async function GET(request: Request): Promise<Response> {

@@ -48,4 +48,10 @@ describe('LLM intake output validation', () => {
       if (r.ok) expect(r.lines[0].inferred).toEqual([]);
     }
   });
+  it('tells the AI to keep named models, not invent lines, and list every guess as inferred', () => {
+    const p = buildPrompt('x', MODELS).system;
+    expect(p).toContain('EXACTLY that model id');
+    expect(p).toContain('Never invent extra lines');
+    expect(p).toContain('MUST be listed in "inferred"');
+  });
 });

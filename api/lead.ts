@@ -44,7 +44,7 @@ export async function POST(request: Request): Promise<Response> {
     email: lead.email, company: lead.company ?? null, role: lead.role ?? null, spend_band: lead.spendBand ?? null,
     kind: lead.kind, report_id: lead.reportId ?? null, ip_hash: ipHash,
   });
-  if (!saved) return json({ error: 'storage_error' }, 502);
+  if (!saved.ok) return json({ error: 'storage_error', status: saved.status }, 502);
 
   // A failed email never loses the lead: it is already stored.
   const emailed = lead.reportId ? await sendEmail(lead.email, `${originOf(request)}/r/${lead.reportId}`, lead.kind) : false;

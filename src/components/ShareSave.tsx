@@ -10,7 +10,9 @@ const ERRORS: Record<string, string> = {
   rate_limited: 'Too many requests from your network. Please try again later.',
   storage_unavailable: 'Saving is not available right now. You can still use the results above.',
   invalid: 'Please check the email address and try again.',
+  storage_error: 'Saving failed on the server. Please try again in a minute.',
 };
+const withCode = (text: string, status?: number) => (status === undefined ? text : `${text} (code ${status})`);
 
 export default function ShareSave({ lines, monthlySavings }: { lines: WorkloadLine[]; monthlySavings: number }) {
   const key = JSON.stringify(lines.map(publicFields));
@@ -30,9 +32,9 @@ export default function ShareSave({ lines, monthlySavings }: { lines: WorkloadLi
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lines: lines.map(publicFields) }), signal: AbortSignal.timeout(15000),
       });
-      const data = (await res.json().catch(() => null)) as { id?: string; error?: string } | null;
+      const data = (await res.json().catch(() => null)) as { id?: string; error?: string; status?: number } | null;
       if (!res.ok || !data?.id) {
-        setMsg({ kind: 'error', text: ERRORS[data?.error ?? ''] ?? 'Could not create the link. Please try again.' });
+        setMsg({ kind: 'error', text: withCode(ERRORS[data?.error ?? ''] ?? 'Could not create the link. Please try again.', data?.status) });
         return null;
       }
       setReportId(data.id);
@@ -70,8 +72,8 @@ export default function ShareSave({ lines, monthlySavings }: { lines: WorkloadLi
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000),
         body: JSON.stringify({ email: clean('email'), company: clean('company'), role: clean('role'), spendBand: clean('spendBand'), kind, reportId: id, website: clean('website') }),
       });
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; emailed?: boolean; error?: string } | null;
-      if (!res.ok || !data?.ok) setMsg({ kind: 'error', text: ERRORS[data?.error ?? ''] ?? 'Could not save. Please try again.' });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; emailed?: boolean; error?: string; status?: number } | null;
+      if (!res.ok || !data?.ok) setMsg({ kind: 'error', text: withCode(ERRORS[data?.error ?? ''] ?? 'Could not save. Please try again.', data?.status) });
       else setMsg({ kind: 'ok', text: data.emailed ? 'Saved. Check your inbox for the report link.' : 'Saved. The email could not be sent right now, but your link is above.' });
     } catch {
       setMsg({ kind: 'error', text: 'Could not reach the server. Please try again.' });
