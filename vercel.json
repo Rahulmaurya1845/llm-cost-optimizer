@@ -2,6 +2,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
+    { "source": "/r/:id", "destination": "/api/share?id=:id" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

@@ -1,5 +1,6 @@
 import { MODELS } from '../src/lib/pricing.js';
 import { buildPrompt, parseIntakeOutput, MAX_INPUT_CHARS } from '../src/lib/intake.js';
+import { dbRpc } from './_lib/db.js';
 
 // Abuse protection (best effort on serverless: memory is per instance; Day 5 moves counters to the database).
 const RATE_LIMIT = 5; // requests per IP per window
@@ -27,9 +28,16 @@ export async function POST(request: Request): Promise<Response> {
   if (text.length === 0 || text.length > MAX_INPUT_CHARS) return json({ error: 'too_long' }, 400);
 
   const today = new Date().toISOString().slice(0, 10);
-  if (capDay !== today) { capDay = today; capUsed = 0; }
-  if (capUsed >= DAILY_CAP) return json({ error: 'daily_cap' }, 503);
-  capUsed += 1;
+  // Hard daily cap. With a database configured the counter is atomic and shared by every serverless
+  // instance; without one it falls back to per-instance memory (best effort).
+  const dbCount = await dbRpc('increment_llm_calls', { d: today });
+  if (dbCount !== null) {
+    if (dbCount > DAILY_CAP) return json({ error: 'daily_cap' }, 503);
+  } else {
+    if (capDay !== today) { capDay = today; capUsed = 0; }
+    if (capUsed >= DAILY_CAP) return json({ error: 'daily_cap' }, 503);
+    capUsed += 1;
+  }
   hits.set(ip, [...recent, now]);
 
   const { system, user } = buildPrompt(text, MODELS);

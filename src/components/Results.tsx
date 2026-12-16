@@ -35,13 +35,13 @@ export default function Results({ lines }: { lines: WorkloadLine[] }) {
         <aside className="rounded-xl border-2 border-indigo-600 bg-indigo-50 p-5">
           <p className="text-lg font-bold text-indigo-900">You could save about {usd(monthly)} a month.</p>
           <p className="text-sm text-indigo-900">Meterline's committed capacity and routing gateway can capture more of this. Book a 20-minute call with the team.</p>
-          <p className="mt-2 text-xs text-slate-600">(Call booking is added with lead capture on Day 5.)</p>
+          <p className="mt-2 text-sm font-medium text-indigo-900">Tick "I'd like a call with Meterline" in the save form below.</p>
         </aside>
       )}
       {monthly < 50 && (
         <aside className="rounded-xl border border-slate-300 bg-white p-5">
           <p className="font-semibold">Honest answer: your setup is already efficient.</p>
-          <p className="text-sm text-slate-700">We found about {usd(Math.max(monthly, 0))} a month of possible savings, which is not worth the effort of changing anything. We'd rather say so than invent savings. Prices drop often, so a "tell me when prices drop for my stack" alert is added with lead capture on Day 5.</p>
+          <p className="text-sm text-slate-700">We found about {usd(Math.max(monthly, 0))} a month of possible savings, which is not worth the effort of changing anything. We'd rather say so than invent savings. Prices drop often, so tick "Tell me when prices drop for my stack" in the save form below.</p>
         </aside>
       )}
 

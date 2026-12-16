@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react';
 import Intake from './components/Intake';
 import LineEditor from './components/LineEditor';
 import Results from './components/Results';
+import ShareSave from './components/ShareSave';
+import SharedReport from './components/SharedReport';
+import { computeTotals } from './lib/report';
 import { loadLines, newLine, saveLines } from './lib/storage';
 import { MODELS } from './lib/pricing';
 import type { WorkloadLine } from './lib/types';
 
-export default function App() {
+function Calculator() {
   const [lines, setLines] = useState<WorkloadLine[]>(() => loadLines().filter((l) => MODELS.some((m) => m.id === l.modelId)));
   const [calculated, setCalculated] = useState(false);
 
@@ -40,7 +43,19 @@ export default function App() {
         </div>
       </section>
 
-      {calculated && <Results lines={lines} />}
+      {calculated && (
+        <>
+          <Results lines={lines} />
+          <ShareSave lines={lines} monthlySavings={computeTotals(lines, MODELS).monthlySavings} />
+        </>
+      )}
     </main>
   );
+}
+
+const REPORT_ID = /^[a-z0-9]{8,16}$/;
+
+export default function App() {
+  const shared = new URLSearchParams(location.search).get('report') ?? '';
+  return REPORT_ID.test(shared) ? <SharedReport id={shared} /> : <Calculator />;
 }

@@ -1,10 +1,11 @@
+import { existsSync } from 'node:fs';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 /**
- * Local-only helper: serves api/intake.ts at /api/intake during `npm run dev`, reading .env.local.
- * On Vercel the same file runs as a serverless function; this plugin is never part of the build.
+ * Local-only helper: serves every file in /api during `npm run dev` (reads .env.local).
+ * On Vercel the same files run as serverless functions; this plugin is never part of the build.
  */
 function localApi(): Plugin {
   return {
@@ -14,25 +15,34 @@ function localApi(): Plugin {
       const env = loadEnv('development', process.cwd(), '');
       for (const [k, v] of Object.entries(env)) if (process.env[k] === undefined) process.env[k] = v;
 
-      server.middlewares.use('/api/intake', async (req, res) => {
-        if (req.method !== 'POST') {
-          res.statusCode = 405;
+      server.middlewares.use('/api', async (req, res) => {
+        const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+        const name = url.pathname.replace(/^\//, '');
+        if (!/^[a-z]+$/.test(name) || !existsSync(`api/${name}.ts`)) {
+          res.statusCode = 404;
           res.end();
           return;
         }
+        const method = (req.method ?? 'GET').toUpperCase();
         const chunks: Buffer[] = [];
-        for await (const chunk of req) chunks.push(chunk as Buffer);
-        const request = new Request('http://localhost/api/intake', {
-          method: 'POST',
+        if (method !== 'GET') for await (const chunk of req) chunks.push(chunk as Buffer);
+        const request = new Request(`http://${req.headers.host ?? 'localhost'}/api/${name}${url.search}`, {
+          method,
           headers: { 'content-type': 'application/json', 'x-forwarded-for': req.socket.remoteAddress ?? 'local' },
-          body: Buffer.concat(chunks),
+          body: method === 'GET' ? undefined : Buffer.concat(chunks),
         });
         try {
-          const mod = await server.ssrLoadModule('/api/intake.ts');
-          const response: Response = await mod.POST(request);
+          const mod = await server.ssrLoadModule(`/api/${name}.ts`);
+          const handler = mod[method] as ((r: Request) => Promise<Response>) | undefined;
+          if (!handler) {
+            res.statusCode = 405;
+            res.end();
+            return;
+          }
+          const response = await handler(request);
           res.statusCode = response.status;
-          res.setHeader('Content-Type', 'application/json');
-          res.end(await response.text());
+          response.headers.forEach((v, k) => res.setHeader(k, v));
+          res.end(Buffer.from(await response.arrayBuffer()));
         } catch (err) {
           server.config.logger.error(String(err));
           res.statusCode = 500;
