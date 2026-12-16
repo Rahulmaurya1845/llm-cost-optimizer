@@ -63,7 +63,7 @@ export async function POST(request: Request): Promise<Response> {
     const parsed = parseIntakeOutput(raw, MODELS.map((m) => m.id));
     if (!parsed.ok) {
       // Debug info only (no user text, no key): why it failed and whether the model was cut off.
-      const detail = { reason: parsed.reason, finish: candidate?.finishReason ?? 'none', length: raw.length };
+      const detail = { reason: parsed.reason, issues: parsed.reason === 'schema' ? parsed.issues : undefined, finish: candidate?.finishReason ?? 'none', length: raw.length };
       console.error('intake invalid output', JSON.stringify(detail));
       return json({ error: 'invalid_output', detail }, 502);
     }

@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { baseLineShape } from './intake';
-import { analyseLine } from './engine';
+import { baseLineShape } from './intake.js';
+import { analyseLine } from './engine.js';
 import type { Line, LineResult, Model } from './types';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;

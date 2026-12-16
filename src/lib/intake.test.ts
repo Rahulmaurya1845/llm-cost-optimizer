@@ -54,4 +54,22 @@ describe('LLM intake output validation', () => {
     expect(p).toContain('Never invent extra lines');
     expect(p).toContain('MUST be listed in "inferred"');
   });
+  it('fixes harmless format slips: US spelling, numbers as text, whole-number percentages', () => {
+    const slip = { ...good.lines[0], task: 'Summarization', requests: '40000', prefixShare: 70, outTok: 400.4 };
+    const r = validateIntake({ lines: [slip] }, ids);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.lines[0].task).toBe('summarisation');
+      expect(r.lines[0].requests).toBe(40000);
+      expect(r.lines[0].prefixShare).toBe(0.7);
+    }
+  });
+  it('still rejects real problems and reports where they are (paths only, no values)', () => {
+    const r = validateIntake({ lines: [{ ...good.lines[0], inTok: -5, modelId: 'nope' }] }, ids);
+    expect(r.ok).toBe(false);
+    if (!r.ok && r.reason === 'schema') {
+      expect(r.issues?.length).toBeGreaterThan(0);
+      expect(JSON.stringify(r.issues)).not.toContain('nope');
+    }
+  });
 });

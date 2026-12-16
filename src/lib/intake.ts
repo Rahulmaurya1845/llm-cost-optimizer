@@ -28,7 +28,9 @@ export interface IntakeLine {
   inferred: string[];
 }
 
-export type IntakeParse = { ok: true; lines: IntakeLine[] } | { ok: false; reason: 'not_json' | 'schema' };
+export type IntakeParse =
+  | { ok: true; lines: IntakeLine[] }
+  | { ok: false; reason: 'not_json' | 'schema'; issues?: string[] };
 
 export function makeIntakeSchema(modelIds: readonly string[]) {
   if (modelIds.length === 0) throw new Error('No model ids');
@@ -40,9 +42,44 @@ export function makeIntakeSchema(modelIds: readonly string[]) {
   return z.object({ lines: z.array(line).min(1).max(8) });
 }
 
+const TASK_ALIASES: Record<string, string> = {
+  summarization: 'summarisation', summary: 'summarisation', summarisation: 'summarisation',
+  extraction: 'classification', coding: 'code', code_generation: 'code', qa: 'rag', 'q&a': 'rag', agent: 'agentic', agents: 'agentic',
+};
+
+/**
+ * Fixes only obvious FORMAT slips before validation (never meaning): US spelling or synonyms for a task,
+ * numbers sent as text, decimals where a whole number is needed, and whole-number percentages (70 meaning 70%).
+ * The result is still validated strictly, so anything out of range is still rejected.
+ */
+function normalizeLine(x: unknown): unknown {
+  if (typeof x !== 'object' || x === null) return x;
+  const o: Record<string, unknown> = { ...(x as Record<string, unknown>) };
+  for (const k of ['requests', 'inTok', 'outTok', 'prefixShare', 'batchShare']) {
+    if (typeof o[k] === 'string' && o[k].trim() !== '' && Number.isFinite(Number(o[k]))) o[k] = Number(o[k]);
+  }
+  for (const k of ['requests', 'inTok', 'outTok']) {
+    if (typeof o[k] === 'number') o[k] = Math.round(o[k]);
+  }
+  for (const k of ['prefixShare', 'batchShare']) {
+    const v = o[k];
+    if (typeof v === 'number' && Number.isInteger(v) && v > 1 && v <= 100) o[k] = v / 100;
+  }
+  if (typeof o.task === 'string') o.task = TASK_ALIASES[o.task.trim().toLowerCase()] ?? o.task.trim().toLowerCase();
+  if (typeof o.quality === 'string') o.quality = o.quality.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return o;
+}
+
 export function validateIntake(json: unknown, modelIds: readonly string[]): IntakeParse {
-  const r = makeIntakeSchema(modelIds).safeParse(json);
-  return r.success ? { ok: true, lines: r.data.lines } : { ok: false, reason: 'schema' };
+  const input =
+    typeof json === 'object' && json !== null && Array.isArray((json as { lines?: unknown }).lines)
+      ? { ...(json as object), lines: (json as { lines: unknown[] }).lines.map(normalizeLine) }
+      : json;
+  const r = makeIntakeSchema(modelIds).safeParse(input);
+  if (r.success) return { ok: true, lines: r.data.lines };
+  // Paths and codes only, never values: safe to log and to show while debugging.
+  const issues = r.error.issues.slice(0, 5).map((i) => `${i.path.join('.')}:${i.code}`);
+  return { ok: false, reason: 'schema', issues };
 }
 
 /** Parses raw LLM text. Tolerates ```json fences, rejects everything else. */
